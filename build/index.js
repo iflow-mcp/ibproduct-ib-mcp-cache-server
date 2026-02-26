@@ -3,8 +3,23 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ErrorCode, ListResourcesRequestSchema, ListToolsRequestSchema, McpError, ReadResourceRequestSchema, } from '@modelcontextprotocol/sdk/types.js';
 import { CacheManager } from './CacheManager.js';
+import fs from 'fs-extra';
+import path from 'path';
 class MemoryCacheServer {
     constructor() {
+        // Load configuration
+        const configPath = process.env.CONFIG_PATH || path.join(process.cwd(), 'config.json');
+        const config = fs.existsSync(configPath)
+            ? fs.readJsonSync(configPath)
+            : {};
+        // Allow environment variable overrides
+        const finalConfig = {
+            maxEntries: parseInt(process.env.MAX_ENTRIES) || config.maxEntries,
+            maxMemory: parseInt(process.env.MAX_MEMORY) || config.maxMemory,
+            defaultTTL: parseInt(process.env.DEFAULT_TTL) || config.defaultTTL,
+            checkInterval: parseInt(process.env.CHECK_INTERVAL) || config.checkInterval,
+            statsInterval: parseInt(process.env.STATS_INTERVAL) || config.statsInterval
+        };
         this.server = new Server({
             name: 'charly-memory-cache-server',
             version: '0.1.0',
@@ -14,7 +29,7 @@ class MemoryCacheServer {
                 tools: {},
             },
         });
-        this.cacheManager = new CacheManager();
+        this.cacheManager = new CacheManager(finalConfig);
         this.setupResourceHandlers();
         this.setupToolHandlers();
         // Error handling
